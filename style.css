@@ -1,67 +1,716 @@
-*{
-  box-sizing:border-box;
-  font-family:Arial, Helvetica, sans-serif;
+-- ========================================================
+-- [[ 🛡️ HÀM ĐIỀU KIỆN CHUYỂN SEA (FIXED CONFLICT) ]]
+-- ========================================================
+_G.GoingToSea2 = false 
+
+task.spawn(function()
+    while task.wait(3) do
+        local lp = game:GetService("Players").LocalPlayer
+        if lp and lp:FindFirstChild("Data") and lp.Data:FindFirstChild("Level") then
+            local myLevel = lp.Data.Level.Value
+            if myLevel >= 700 then
+                _G.GoingToSea2 = true      
+                _G.StopFarmForMelee = true 
+                _G.Grabfruit = false       
+                getgenv().AntiAFK = false  
+                print("--- Đã đạt Level 700! Đang khởi động Auto Sea 2 ---")
+                pcall(function()
+                    loadstring(game:HttpGet("https://raw.githubusercontent.com/Giacchsbloxfruit/Giacyeuem/refs/heads/main/Sea%202"))()
+                end)
+                break 
+            end
+        end
+    end
+end)
+
+-- ========================================================
+-- [[ 0. HÀM THÔNG BÁO & AUTO REDEEM CODES ]]
+-- ========================================================
+local function Notify(text)
+    pcall(function()
+        game:GetService("StarterGui"):SetCore("SendNotification", {
+            Title = "Giacdz Hub",
+            Text = text,
+            Duration = 3
+        })
+    end)
+end
+
+local CodeList = {
+    "NOMOREHACK","BANEXPLOIT","WildDares","BossBuild","GetPranked","EARN_FRUITS","FIGHT4FRUIT",
+    "NOEXPLOITER","NOOB2ADMIN","CODESLIDE","ADMINHACKED","ADMINDARES","fruitconcepts","krazydares",
+    "TRIPLEABUSE","SEATROLLING","24NOADMIN","REWARDFUN","Chandler","NEWTROLL","KITT_RESET",
+    "Sub2CaptainMaui","kittgaming","Sub2Fer999","Enyu_is_Pro","Magicbus","JCWK","Starcodeheo",
+    "Bluxxy","fudd10_v2","SUB2GAMERROBOT_EXP1","Sub2NoobMaster123","Sub2UncleKizaru","Sub2Daigrock",
+    "Axiore","TantaiGaming","StrawHatMaine","Sub2OfficialNoobie","Fudd10","Bignews","TheGreatAce",
+    "SECRET_ADMIN","SUB2GAMERROBOT_RESET1","SUB2OFFICIALNOOBIE","AXIORE","BIGNEWS","BLUXXY",
+    "CHANDLER","ENYU_IS_PRO","FUDD10","FUDD10_V2","KITTGAMING","MAGICBUS","STARCODEHEO",
+    "STRAWHATMAINE","SUB2CAPTAINMAUI","SUB2DAIGROCK","SUB2FER999","SUB2NOOBMASTER123",
+    "SUB2UNCLEKIZARU","TANTAIGAMING","THEGREATACE"
 }
 
-body{
-  margin:0;
-  background:#f3f4f6;
-  color:#222;
+task.spawn(function()
+    while task.wait(1) do
+        if game:GetService("Players").LocalPlayer.Team ~= nil then break end
+    end
+    
+    if not _G.CodesRedeemed then
+        _G.CodesRedeemed = true 
+        Notify("Đang tự động nhập Code x2 EXP...")
+        local remote = game:GetService("ReplicatedStorage"):WaitForChild("Remotes", 5):WaitForChild("Redeem", 5)
+        
+        for _, code in ipairs(CodeList) do
+            pcall(function()
+                remote:InvokeServer(code)
+            end)
+            task.wait(0.2) 
+        end
+        Notify("Đã nhập xong toàn bộ Code!")
+    end
+end)
+
+Notify("Welcome to Giacdz Hub!")
+
+-- ========================================================
+-- [[ 1. CONFIGURATION & CORE ]]
+-- ========================================================
+getgenv().Team = "Pirates" 
+getgenv().TweenSpeed = 180      
+getgenv().MaxStat = 2800        
+getgenv().ReqMasToBuy = 400 
+getgenv().AntiAFK = true
+_G.Grabfruit = true 
+_G.AutoBuyFruit = true 
+_G.StopFarmForMelee = false 
+
+local Players = game:GetService("Players")
+local LP = Players.LocalPlayer
+local RS = game:GetService("ReplicatedStorage")
+local TS = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+
+local function GetCommF()
+    local found = RS:FindFirstChild("CommF_", true)
+    if not found then
+        for _, v in pairs(RS:GetDescendants()) do if v.Name == "CommF_" then return v end end
+    end
+    return found
+end
+
+-- ========================================================
+-- [[ 🛡️ MODULE ANTI AFK ]]
+-- ========================================================
+local VirtualUser = game:GetService("VirtualUser")
+LP.Idled:Connect(function()
+    if getgenv().AntiAFK then
+        VirtualUser:Button2Down(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
+        task.wait(1)
+        VirtualUser:Button2Up(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
+    end
+end)
+
+-- [ PHẦN CHỌN TEAM ]
+task.spawn(function()
+    while task.wait(0.5) do
+        if _G.GoingToSea2 then continue end
+        if LP.Team ~= nil and LP.Team.Name == getgenv().Team then break end
+        pcall(function()
+            local remote = GetCommF()
+            if remote then remote:InvokeServer("SetTeam", getgenv().Team) end
+            if RS:FindFirstChild("SetTeam") then RS.SetTeam:FireServer(getgenv().Team) end
+        end)                
+    end
+end)
+
+-- ========================================================
+-- [[ ⚡ AUTO HAKI ]]
+-- ========================================================
+task.spawn(function()
+    while task.wait(3) do
+        pcall(function()
+            if LP.Character and not LP.Character:FindFirstChild("HasBuso") then
+                local remote = GetCommF()
+                if remote then remote:InvokeServer("Buso") end
+            end
+        end)
+    end
+end)
+
+-- ========================================================
+-- [[ 🚁 MODULE TWEEN VÀ CỐ ĐỊNH NHÂN VẬT (SPEED 180) ]]
+-- ========================================================
+getgenv().TweenSpeed = 180
+
+local _ActiveTween = nil
+local _ActiveGoalPos = nil
+
+local function EnsureAntiFall(root)
+    local bv = root:FindFirstChild("AntiFall") or Instance.new("BodyVelocity", root)
+    bv.Name = "AntiFall"
+    bv.MaxForce = Vector3.new(1e9, 1e9, 1e9)
+    bv.Velocity = Vector3.zero
+    return bv
+end
+
+local function CancelActiveTween()
+    if _ActiveTween then
+        pcall(function() _ActiveTween:Cancel() end)
+        _ActiveTween = nil
+    end
+    _ActiveGoalPos = nil
+end
+
+local function TweenTo(targetPos)
+    local char = LP.Character or LP.CharacterAdded:Wait()
+    local root = char:WaitForChild("HumanoidRootPart")
+    local dist = (root.Position - targetPos.Position).Magnitude
+
+    EnsureAntiFall(root)
+
+    if dist > 15 then
+        local speed = tonumber(getgenv().TweenSpeed) or 180
+        local needCreate = (not _ActiveTween)
+            or (_ActiveTween.PlaybackState ~= Enum.PlaybackState.Playing)
+            or (not _ActiveGoalPos)
+            or ((_ActiveGoalPos - targetPos.Position).Magnitude > 22)
+
+        if needCreate then
+            CancelActiveTween()
+            _ActiveGoalPos = targetPos.Position
+            _ActiveTween = TS:Create(
+                root,
+                TweenInfo.new(dist / speed, Enum.EasingStyle.Linear),
+                { CFrame = targetPos }
+            )
+            _ActiveTween:Play()
+        end
+        return false
+    else
+        CancelActiveTween()
+        root.CFrame = targetPos
+        return true
+    end
+end
+
+-- Cố định đứng yên trên đầu quái mượt, không tạo tween rung tại chỗ
+local function HoldAboveMob(mobRoot)
+    local char = LP.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not char or not root or not mobRoot then return false end
+
+    EnsureAntiFall(root)
+    local standCF = CFrame.new(mobRoot.Position + Vector3.new(0, 12, 0), mobRoot.Position)
+    local dist = (root.Position - standCF.Position).Magnitude
+
+    if dist > 22 then
+        return TweenTo(standCF)
+    else
+        CancelActiveTween()
+        -- Chỉ cập nhật nhẹ khi quái dịch chuyển > 2.5 stud để đứng im không giật
+        if (root.Position - standCF.Position).Magnitude > 2.5 then
+            root.CFrame = standCF
+        end
+        return true
+    end
+end
+
+local function TeleUnderWater()
+    local pos = LP.Character.HumanoidRootPart.Position
+    if pos.X < 50000 then
+        pcall(function()
+            game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("requestEntrance", Vector3.new(61163, 11, 1819))
+        end)
+        task.wait(1.5)
+    end
+end
+
+local function TeleSky()
+    local pos = LP.Character.HumanoidRootPart.Position
+    if pos.Y < 5000 then
+        pcall(function()
+            game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("requestEntrance", Vector3.new(-7894, 5547, -380))
+        end)
+        task.wait(1.5)
+    end
+end
+
+local function CheckTeleport(targetCFrame)
+    local char = LP.Character or LP.CharacterAdded:Wait()
+    local root = char:WaitForChild("HumanoidRootPart")
+    local myPos = root.Position
+    local targetPos = targetCFrame.Position
+
+    if targetPos.X > 50000 and myPos.X < 50000 then
+        TeleUnderWater()
+        return true
+    elseif targetPos.X < 50000 and myPos.X > 50000 then
+        pcall(function()
+            GetCommF():InvokeServer("requestEntrance", Vector3.new(-5085, 11, 4286))
+        end)
+        task.wait(1.5)
+        return true
+    end
+
+    if targetPos.Y > 5000 and myPos.Y < 5000 then
+        TeleSky()
+        return true
+    elseif targetPos.Y < 5000 and myPos.Y > 5000 then
+        pcall(function()
+            GetCommF():InvokeServer("requestEntrance", Vector3.new(-1245, 11, -3133))
+        end)
+        task.wait(1.5)
+        return true
+    end
+
+    return false
+end
+
+-- ========================================================
+-- [[ ⚡ MODULE FIX LAG & HIGHLIGHT ]]
+-- ========================================================
+task.spawn(function()
+    settings().Rendering.QualityLevel = "Level01"
+    for _, v in pairs(game:GetDescendants()) do
+        pcall(function()
+            if v:IsA("Part") or v:IsA("Union") or v:IsA("MeshPart") or v:IsA("CornerWedgePart") or v:IsA("TrussPart") then
+                v.Material = "Plastic"; v.Reflectance = 0
+            elseif v:IsA("Decal") or v:IsA("Texture") then
+                v.Transparency = 1
+            elseif v:IsA("ParticleEmitter") or v:IsA("Trail") then
+                v.Lifetime = NumberRange.new(0)
+            end
+        end)
+    end
+end)
+
+task.spawn(function()
+    while task.wait() do
+        if _G.GoingToSea2 then continue end
+        pcall(function()
+            local char = LP.Character
+            if char then
+                local hl = char:FindFirstChild("GiacdzHighlight") or Instance.new("Highlight", char)
+                hl.Name = "GiacdzHighlight"
+                local hue = tick() % 3 / 3 
+                hl.FillColor = Color3.fromHSV(hue, 1, 1) 
+                hl.OutlineColor = Color3.fromHSV(hue, 1, 1) 
+                hl.FillTransparency = 0.5
+            end
+        end)
+    end
+end)
+
+-- ========================================================
+-- [[ 2. HỆ THỐNG CẤT KHO TRÁI CÂY ]]
+-- ========================================================
+local FruitList = {{"Rocket Fruit", "Rocket-Rocket"}, {"Spin Fruit", "Spin-Spin"}, {"Blade Fruit", "Blade-Blade"}, {"Spring Fruit", "Spring-Spring"}, {"Bomb Fruit", "Bomb-Bomb"}, {"Smoke Fruit", "Smoke-Smoke"}, {"Spike Fruit", "Spike-Spike"}, {"Flame Fruit", "Flame-Flame"}, {"Eagle Fruit", "Eagle-Eagle"}, {"Ice Fruit", "Ice-Ice"}, {"Sand Fruit", "Sand-Sand"}, {"Dark Fruit", "Dark-Dark"}, {"Diamond Fruit", "Diamond-Diamond"}, {"Light Fruit", "Light-Light"}, {"Rubber Fruit", "Rubber-Rubber"}, {"Creation Fruit", "Creation-Creation"}, {"Ghost Fruit", "Ghost-Ghost"}, {"Magma Fruit", "Magma-Magma"}, {"Quake Fruit", "Quake-Quake"}, {"Buddha Fruit", "Buddha-Buddha"}, {"Love Fruit", "Love-Love"}, {"Spider Fruit", "Spider-Spider"}, {"Sound Fruit", "Sound-Sound"}, {"Phoenix Fruit", "Phoenix-Phoenix"}, {"Portal Fruit", "Portal-Portal"}, {"Lightning Fruit", "Lightning-Lightning"}, {"Pain Fruit", "Pain-Pain"}, {"Blizzard Fruit", "Blizzard-Blizzard"}, {"Gravity Fruit", "Gravity-Gravity"}, {"Mammoth Fruit", "Mammoth-Mammoth"}, {"T-Rex Fruit", "T-Rex-T-Rex"}, {"Dough Fruit", "Dough-Dough"}, {"Shadow Fruit", "Shadow-Shadow"}, {"Venom Fruit", "Venom-Venom"}, {"Gas Fruit", "Gas-Gas"}, {"Control Fruit", "Control-Control"}, {"Spirit Fruit", "Spirit-Spirit"}, {"Leopard Fruit", "Leopard-Leopard"}, {"Yeti Fruit", "Yeti-Yeti"}, {"Kitsune Fruit", "Kitsune-Kitsune"}, {"Dragon Fruit", "Dragon-Dragon"}}
+
+task.spawn(function()
+    while task.wait(5) do
+        if _G.GoingToSea2 then continue end
+        pcall(function()
+            for _, fruitData in ipairs(FruitList) do
+                local fruitTool = LP.Backpack:FindFirstChild(fruitData[1]) or LP.Character:FindFirstChild(fruitData[1])
+                if fruitTool then GetCommF():InvokeServer("StoreFruit", fruitData[2], fruitTool); break end
+            end
+        end)
+    end
+end)
+
+-- ========================================================
+-- [[ 3. AUTO BUY MELEE ]]
+-- ========================================================
+getgenv().AutoBuyMelee = true 
+
+local function GetMeleeData()
+    local meleeName = "Combat"
+    local meleeMas = 0
+    pcall(function()
+        local tool = nil
+        for _, v in pairs(LP.Backpack:GetChildren()) do
+            if v:IsA("Tool") and v.ToolTip == "Melee" then tool = v; break end
+        end
+        if not tool and LP.Character then
+            for _, v in pairs(LP.Character:GetChildren()) do
+                if v:IsA("Tool") and v.ToolTip == "Melee" then tool = v; break end
+            end
+        end
+        if tool then
+            meleeName = tool.Name
+            if tool:FindFirstChild("Level") then meleeMas = tool.Level.Value
+            elseif tool:FindFirstChild("Mastery") then meleeMas = tool.Mastery.Value end
+        end
+    end)
+    return meleeName, meleeMas
+end
+
+task.spawn(function()
+    while task.wait(2) do 
+        if _G.GoingToSea2 or not getgenv().AutoBuyMelee then continue end
+        
+        pcall(function()
+            local myBeli = LP.Data.Beli.Value
+            local curName, curMas = GetMeleeData() 
+            local targetPos, buyCmd = nil, ""
+
+            if curName == "Combat" and myBeli >= 150000 then
+                targetPos = CFrame.new(-985.49, 14.04, 3991.39)
+                buyCmd = "BuyBlackLeg"
+            elseif (curName == "Dark Step" or curName == "Black Leg") and curMas >= getgenv().ReqMasToBuy and myBeli >= 500000 then
+                targetPos = CFrame.new(-5384.67, 14.12, -2148.18)
+                buyCmd = "BuyElectro"
+            elseif (curName == "Electric" or curName == "Electro") and curMas >= getgenv().ReqMasToBuy and myBeli >= 750000 then
+                targetPos = CFrame.new(61585.51, 19.15, 985.55)
+                buyCmd = "BuyFishmanKarate"
+            end
+
+            if targetPos then
+                _G.StopFarmForMelee = true 
+                CheckTeleport(targetPos)
+                if TweenTo(targetPos) then 
+                    task.wait(0.5)
+                    GetCommF():InvokeServer(buyCmd)
+                    task.wait(0.5) 
+                    _G.StopFarmForMelee = false 
+                end
+            else
+                _G.StopFarmForMelee = false 
+            end
+        end)
+    end
+end)
+
+-- ========================================================
+-- [[ 4. BẢNG NHIỆM VỤ SEA 1 & AUTO QUEST MỚI ]]
+-- ========================================================
+local QuestList = {
+    {Min = 1, Max = 9, Name = "BanditQuest1", Lv = 1, Mon = "Bandit", NPC = CFrame.new(1051.8252, 14.6867418, 1557.70325), MonPos = CFrame.new(1157.77869, 14.5176411, 1620.64441), MarineMon = "Trainee", MarineName = "MarineQuest", MarineNPC = CFrame.new(-2709.67944, 24.5206585, 2104.24585), MarinePos = CFrame.new(-2709.67944, 24.5206585, 2104.24585)},
+    {Min = 10, Max = 14, Name = "JungleQuest", Lv = 1, Mon = "Monkey", NPC = CFrame.new(-1679.78174, 49.4808693, 175.646805), MonPos = CFrame.new(-1679.78174, 49.4808693, 175.646805)},
+    {Min = 15, Max = 29, Name = "JungleQuest", Lv = 2, Mon = "Gorilla", NPC = CFrame.new(-1679.78174, 49.4808693, 175.646805), MonPos = CFrame.new(-1280.68481, 31.6819477, -602.39209)},
+    {Min = 30, Max = 39, Name = "BuggyQuest1", Lv = 1, Mon = "Pirate", NPC = CFrame.new(-1151.61084, 16.7550564, 3863.14917), MonPos = CFrame.new(-1220.39404, 17.297245, 3948.26733)},
+    {Min = 40, Max = 59, Name = "BuggyQuest1", Lv = 2, Mon = "Brute", NPC = CFrame.new(-1151.61084, 16.7550564, 3863.14917), MonPos = CFrame.new(-1228.25769, 34.0241013, 4339.63672)},
+    {Min = 60, Max = 74, Name = "DesertQuest", Lv = 1, Mon = "Desert Bandit", NPC = CFrame.new(931.4198, 5.47978973, 4198.14062), MonPos = CFrame.new(930.466492, 5.89968395, 4529.46484)},
+    {Min = 75, Max = 89, Name = "DesertQuest", Lv = 2, Mon = "Desert Officer", NPC = CFrame.new(931.4198, 5.47978973, 4198.14062), MonPos = CFrame.new(1557.60254, 13.7294559, 4165.59424)},
+    {Min = 90, Max = 99, Name = "SnowQuest", Lv = 1, Mon = "Snow Bandit", NPC = CFrame.new(1400.52905, 77.5146561, -1311.29553), MonPos = CFrame.new(1400.52905, 77.5146561, -1311.29553)},
+    {Min = 100, Max = 119, Name = "SnowQuest", Lv = 2, Mon = "Snowman", NPC = CFrame.new(1400.52905, 77.5146561, -1311.29553), MonPos = CFrame.new(1181.62842, 98.9034576, -1620.84888)},
+    {Min = 120, Max = 149, Name = "MarineQuest2", Lv = 1, Mon = "Chief Petty Officer", NPC = CFrame.new(-4699.39258, 5.53108311, 4227.76709), MonPos = CFrame.new(-4952.57178, 140.878525, 4355.00195)},
+    {Min = 150, Max = 174, Name = "SkyQuest", Lv = 1, Mon = "Sky Bandit", NPC = CFrame.new(-4750.21582, 966.840149, -748.229492), MonPos = CFrame.new(-5115.73389, 279.390106, -1014.263), Gate = Vector3.new(-4607.82275, 872.54248, -1667.55688)},
+    {Min = 175, Max = 189, Name = "SkyQuest", Lv = 2, Mon = "Dark Master", NPC = CFrame.new(-4750.21582, 966.840149, -748.229492), MonPos = CFrame.new(-5323.11475, 501.507477, -331.493958), Gate = Vector3.new(-4607.82275, 872.54248, -1667.55688)},
+    {Min = 190, Max = 209, Name = "PrisonerQuest", Lv = 1, Mon = "Prisoner", NPC = CFrame.new(5208.30225, 18.9950352, 736.584045), MonPos = CFrame.new(5288.78027, 10.3155127, 430.165924)},
+    {Min = 210, Max = 249, Name = "PrisonerQuest", Lv = 2, Mon = "Dangerous Prisoner", NPC = CFrame.new(5208.30225, 18.9950352, 736.584045), MonPos = CFrame.new(5328.83105, 19.8666954, 736.649719)},
+    {Min = 250, Max = 274, Name = "ColosseumQuest", Lv = 1, Mon = "Toga Warrior", NPC = CFrame.new(-1342.2384, 11.9448805, -2928.53052), MonPos = CFrame.new(-1741.68127, 12.2112865, -2704.28711)},
+    {Min = 275, Max = 299, Name = "ColosseumQuest", Lv = 2, Mon = "Gladiator", NPC = CFrame.new(-1342.2384, 11.9448805, -2928.53052), MonPos = CFrame.new(-1162.27783, 12.211298, -3228.27295)},
+    {Min = 300, Max = 324, Name = "MagmaQuest", Lv = 1, Mon = "Military Soldier", NPC = CFrame.new(-5308.90234, 17.8089485, 8482.7041), MonPos = CFrame.new(-5308.90234, 17.8089485, 8482.7041)},
+    {Min = 325, Max = 374, Name = "MagmaQuest", Lv = 2, Mon = "Military Spy", NPC = CFrame.new(-5308.90234, 17.8089485, 8482.7041), MonPos = CFrame.new(-5795.58057, 81.6954956, 8937.45605)},
+    {Min = 375, Max = 399, Name = "FishmanQuest", Lv = 1, Mon = "Fishman Warrior", NPC = CFrame.new(61406.1836, 25.5901718, 1626.74915), MonPos = CFrame.new(60848.4297, 24.9317493, 1415.245), Gate = Vector3.new(61163.8515625, 11.6796875, 1819.7841796875)},
+    {Min = 400, Max = 449, Name = "FishmanQuest", Lv = 2, Mon = "Fishman Commando", NPC = CFrame.new(61406.1836, 25.5901718, 1626.74915), MonPos = CFrame.new(61932.0039, 24.9336338, 1324.00281), Gate = Vector3.new(61163.8515625, 11.6796875, 1819.7841796875)},
+    {Min = 450, Max = 474, Name = "SkyExp1Quest", Lv = 1, Mon = "God's Guard", NPC = CFrame.new(-5949.08545, 5468.70752, 2086.51929), MonPos = CFrame.new(-4208.44629, 1173.97961, -371.588837), Gate = Vector3.new(-4607.82275, 872.54248, -1667.55688)},
+    {Min = 475, Max = 524, Name = "SkyExp1Quest", Lv = 2, Mon = "Shanda", NPC = CFrame.new(-5949.08545, 5468.70752, 2086.51929), MonPos = CFrame.new(-5942.69971, 5469.15625, 1854.82166), Gate = Vector3.new(-7894.6176757813, 5547.1416015625, -380.29119873047)},
+    {Min = 525, Max = 549, Name = "SkyExp2Quest", Lv = 1, Mon = "Royal Squad", NPC = CFrame.new(-7033.08301, 5591.33691, 1353.17407), MonPos = CFrame.new(-6809.15527, 5647.33936, 1291.46277), Gate = Vector3.new(-7894.6176757813, 5547.1416015625, -380.29119873047)},
+    {Min = 550, Max = 624, Name = "SkyExp2Quest", Lv = 2, Mon = "Royal Soldier", NPC = CFrame.new(-7033.08301, 5591.33691, 1353.17407), MonPos = CFrame.new(-7060.44141, 5540.58447, 947.282227), Gate = Vector3.new(-7894.6176757813, 5547.1416015625, -380.29119873047)},
+    {Min = 625, Max = 649, Name = "FountainQuest", Lv = 1, Mon = "Galley Pirate", NPC = CFrame.new(5263.60889, 75.7011566, 4087.7063), MonPos = CFrame.new(5566.8584, 71.134346, 3993.3147)},
+    {Min = 650, Max = 701, Name = "FountainQuest", Lv = 2, Mon = "Galley Captain", NPC = CFrame.new(5263.60889, 75.7011566, 4087.7063), MonPos = CFrame.new(5659.74951, 71.1340561, 4833.10791)},
 }
 
-.header{
-  background:white;
-  padding:12px 16px;
-  display:flex;
-  justify-content:space-between;
-  box-shadow:0 2px 8px #0001;
+local NameQuest, LevelQuest, NameMon, CFrameQuest, CFrameMon, AreaGate = "", 1, "", nil, nil, nil
+local ActiveQuestLock = nil
+local LastGateTick = 0
+
+local function GetRequiredKills(qName, qLv, monName)
+    local ok, count = pcall(function()
+        local questsMod = require(RS:WaitForChild("Quests", 2))
+        local entry = questsMod and questsMod[qName] and questsMod[qName][qLv]
+        if entry and type(entry.Task) == "table" then
+            if entry.Task[monName] then return entry.Task[monName] end
+            for _, v in pairs(entry.Task) do
+                if type(v) == "number" and v > 1 then return v end
+            end
+        end
+        return nil
+    end)
+    return (ok and type(count) == "number" and count > 0) and count or 6
+end
+
+workspace:WaitForChild("Enemies").ChildRemoved:Connect(function(child)
+    if ActiveQuestLock and ActiveQuestLock.Mon then
+        if child.Name == ActiveQuestLock.Mon or child.Name:sub(1, #ActiveQuestLock.Mon) == ActiveQuestLock.Mon then
+            local hum = child:FindFirstChildOfClass("Humanoid")
+            if not hum or hum.Health <= 0 then
+                ActiveQuestLock.Killed = (ActiveQuestLock.Killed or 0) + 1
+                if ActiveQuestLock.Killed >= ActiveQuestLock.Need then
+                    ActiveQuestLock = nil
+                end
+            end
+        end
+    end
+end)
+
+local function EnterAreaIfNeeded(targetPos)
+    local char = LP.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root or not targetPos then return false end
+    if tick() - LastGateTick < 2 then return false end
+
+    local myPos = root.Position
+    local dist = (targetPos - myPos).Magnitude
+    local commF = GetCommF()
+    if not commF then return false end
+
+    if targetPos.X > 50000 and myPos.X < 50000 and dist > 10000 then
+        LastGateTick = tick()
+        CancelActiveTween()
+        pcall(function() commF:InvokeServer("requestEntrance", AreaGate or Vector3.new(61163.8515625, 11.6796875, 1819.7841796875)) end)
+        task.wait(0.8)
+        return true
+    elseif targetPos.X < 50000 and myPos.X > 50000 and dist > 10000 then
+        LastGateTick = tick()
+        CancelActiveTween()
+        pcall(function() commF:InvokeServer("requestEntrance", Vector3.new(-5085, 11, 4286)) end)
+        task.wait(0.8)
+        return true
+    end
+
+    if targetPos.Y > 4000 and myPos.Y < 4000 and dist > 8000 then
+        LastGateTick = tick()
+        CancelActiveTween()
+        local gatePos = AreaGate or ((targetPos.Y > 5200)
+            and Vector3.new(-7894.6176757813, 5547.1416015625, -380.29119873047)
+            or Vector3.new(-4607.82275, 872.54248, -1667.55688))
+        pcall(function() commF:InvokeServer("requestEntrance", gatePos) end)
+        task.wait(0.8)
+        return true
+    end
+
+    return false
+end
+
+function CheckQuest()
+    local myLv = LP.Data.Level.Value
+    local teamName = tostring(LP.Team and LP.Team.Name or getgenv().Team or "Pirates")
+
+    for _, v in ipairs(QuestList) do
+        if myLv >= v.Min and myLv <= v.Max then
+            if v.MarineMon and teamName == "Marines" then
+                NameQuest = v.MarineName
+                LevelQuest = v.Lv
+                NameMon = v.MarineMon
+                CFrameQuest = v.MarineNPC
+                CFrameMon = v.MarinePos
+            else
+                NameQuest = v.Name
+                LevelQuest = v.Lv
+                NameMon = v.Mon
+                CFrameQuest = v.NPC
+                CFrameMon = v.MonPos
+            end
+            AreaGate = v.Gate
+
+            if ActiveQuestLock and (ActiveQuestLock.Name ~= NameQuest or ActiveQuestLock.Lv ~= LevelQuest or myLv > v.Max) then
+                ActiveQuestLock = nil
+            end
+            return
+        end
+    end
+end
+
+function EquipMelee()
+    pcall(function()
+        local char = LP.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if not hum then return end
+
+        local equipped = char:FindFirstChildOfClass("Tool")
+        if equipped and equipped.ToolTip == "Melee" then return end
+
+        for _, v in pairs(LP.Backpack:GetChildren()) do
+            if v:IsA("Tool") and v.ToolTip == "Melee" then
+                hum:EquipTool(v)
+                break
+            end
+        end
+    end)
+end
+
+function IsQuestActive()
+    return ActiveQuestLock ~= nil
+end
+
+-- ========================================================
+-- [[ VÒNG LẶP AUTO FARM LV SEA 1 ]]
+-- ========================================================
+local CurrentTarget = nil
+local PatrolIndex = 1
+local PatrolPoints = {
+    CFrame.new(0, 0, 0),
+    CFrame.new(18, 0, 18),
+    CFrame.new(-18, 0, 18),
+    CFrame.new(-18, 0, -18),
+    CFrame.new(18, 0, -18)
 }
 
-.logo{color:#e11d48;font-weight:bold}
+task.spawn(function()
+    while task.wait(0.05) do
+        if _G.GoingToSea2 or _G.StopFarmForMelee then
+            task.wait(0.5)
+            continue
+        end
 
-.banner{
-  background:linear-gradient(90deg,#e11d48,#f97316);
-  color:white;
-  padding:30px 20px;
-  text-align:center;
-}
+        pcall(function()
+            local char = LP.Character
+            local root = char and char:FindFirstChild("HumanoidRootPart")
+            if not root then return end
 
-.banner h1{margin:0;font-size:32px}
+            if _G.AutoBuyFruit and (tick() - (LastBuyTime or 0) >= 300) then
+                pcall(function()
+                    local remote = GetCommF()
+                    if remote then
+                        remote:InvokeServer("Cousin", "DLCBoxData")
+                    end
+                end)
+                LastBuyTime = tick()
+            end
 
-.btn-main{
-  background:white;
-  color:#e11d48;
-  border:none;
-  padding:12px 22px;
-  border-radius:999px;
-  font-weight:bold;
-  margin-top:10px;
-}
+            if _G.Grabfruit then
+                for _, v in pairs(workspace:GetChildren()) do
+                    if v:IsA("Tool") and string.find(v.Name, "Fruit") and v:FindFirstChild("Handle") then
+                        local fDist = (v.Handle.Position - root.Position).Magnitude
+                        if not IsQuestActive() or fDist <= 120 then
+                            if EnterAreaIfNeeded(v.Handle.Position) then return end
+                            TweenTo(v.Handle.CFrame)
+                            return
+                        end
+                    end
+                end
+            end
 
-.container{
-  padding:20px;
-}
+            CheckQuest()
+            if not CFrameQuest or not CFrameMon then return end
 
-.card{
-  background:white;
-  padding:16px;
-  margin-bottom:14px;
-  border-radius:14px;
-  box-shadow:0 6px 14px #0001;
-}
+            if not IsQuestActive() then
+                CurrentTarget = nil
+                if EnterAreaIfNeeded(CFrameQuest.Position) then return end
+                if TweenTo(CFrameQuest) then
+                    local remote = GetCommF()
+                    if remote then
+                        remote:InvokeServer("StartQuest", NameQuest, LevelQuest)
+                        ActiveQuestLock = {
+                            Name = NameQuest,
+                            Lv = LevelQuest,
+                            Mon = NameMon,
+                            Need = GetRequiredKills(NameQuest, LevelQuest, NameMon),
+                            Killed = 0
+                        }
+                        task.wait(0.25)
+                    end
+                end
+            else
+                if CurrentTarget then
+                    local hum = CurrentTarget:FindFirstChildOfClass("Humanoid")
+                    if not CurrentTarget.Parent or not hum or hum.Health <= 0 then
+                        CurrentTarget = nil
+                    end
+                end
 
-.btn{
-  display:inline-block;
-  margin-top:8px;
-  background:#e11d48;
-  color:white;
-  padding:10px 16px;
-  border-radius:10px;
-  font-weight:bold;
-}
+                if not CurrentTarget then
+                    local shortestDist = math.huge
+                    for _, e in pairs(workspace.Enemies:GetChildren()) do
+                        if e.Name == NameMon then
+                            local hum = e:FindFirstChildOfClass("Humanoid")
+                            local eRoot = e:FindFirstChild("HumanoidRootPart")
+                            if hum and hum.Health > 0 and eRoot then
+                                local dist = (eRoot.Position - root.Position).Magnitude
+                                if dist < shortestDist then
+                                    shortestDist = dist
+                                    CurrentTarget = e
+                                end
+                            end
+                        end
+                    end
+                end
 
-.footer{
-  text-align:center;
-  padding:20px;
-  color:#777;
-}
+                if CurrentTarget then
+                    local eRoot = CurrentTarget:FindFirstChild("HumanoidRootPart")
+                    local eHum = CurrentTarget:FindFirstChildOfClass("Humanoid")
+                    if eRoot and eHum and eHum.Health > 0 then
+                        if EnterAreaIfNeeded(eRoot.Position) then return end
+                        local ready = HoldAboveMob(eRoot)
+                        EquipMelee()
+
+                        if ready or (root.Position - (eRoot.Position + Vector3.new(0, 12, 0))).Magnitude <= 28 then
+                            local hitPart = CurrentTarget.PrimaryPart or eRoot
+                            pcall(function()
+                                RS.Modules.Net["RE/RegisterAttack"]:FireServer(0)
+                            end)
+                            pcall(function()
+                                RS.Modules.Net["RE/RegisterHit"]:FireServer(hitPart, {{CurrentTarget, hitPart}})
+                            end)
+                        end
+                    else
+                        CurrentTarget = nil
+                    end
+                else
+                    if EnterAreaIfNeeded(CFrameMon.Position) then return end
+                    local patrolTarget = CFrameMon * PatrolPoints[PatrolIndex]
+                    if TweenTo(patrolTarget) then
+                        PatrolIndex = PatrolIndex + 1
+                        if PatrolIndex > #PatrolPoints then
+                            PatrolIndex = 1
+                        end
+                    end
+                end
+            end
+        end)
+    end
+end)
+
+-- ========================================================
+-- [[ 5. AUTO STATS & MISC ]]
+-- ========================================================
+task.spawn(function()
+    local S = {M = {"Melee"}, D = {"Defense"}}
+    while task.wait(1) do
+        if _G.GoingToSea2 then continue end 
+        pcall(function()
+            local Data = LP:FindFirstChild("Data") or LP:FindFirstChild("Stats")
+            local P = Data and (Data:FindFirstChild("StatsPoints") or Data:FindFirstChild("Points"))
+            if P and P.Value > 0 then
+                local mVal = 0; for _, n in pairs(S.M) do if Data:FindFirstChild(n) then mVal = Data[n].Value break end end
+                local remote = GetCommF()
+                if remote then
+                    if mVal < getgenv().MaxStat then
+                        for _, n in pairs(S.M) do remote:InvokeServer("AddPoint", n, 1) end
+                    else
+                        for _, n in pairs(S.D) do remote:InvokeServer("AddPoint", n, 1) end
+                    end
+                end
+            end
+        end)
+    end
+end)
+
+game:GetService("RunService").Stepped:Connect(function()
+    pcall(function()
+        if LP.Character then
+            for _, v in pairs(LP.Character:GetDescendants()) do if v:IsA("BasePart") then v.CanCollide = false end end
+        end
+    end)
+end)
+
+-- ========================================================
+-- [[ 6. MODULE SERVER HOP (ĐẾM NGƯỢC 30 PHÚT LẦN HOP SV) ]]
+-- ========================================================
+task.spawn(function()
+    local HopTime = 1800
+    while task.wait(1) do
+        if _G.GoingToSea2 then continue end 
+        HopTime = HopTime - 1
+        if HopTime <= 0 then
+            pcall(function()
+                loadstring(game:HttpGet("https://raw.githubusercontent.com/Giacchsbloxfruit/Giacyeuem/refs/heads/main/hop-server"))()
+            end)
+            HopTime = 1800
+        end
+    end
+end)
+
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Giacchsbloxfruit/Giacyeuem/refs/heads/main/attack"))()

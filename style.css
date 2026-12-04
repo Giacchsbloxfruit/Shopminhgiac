@@ -709,7 +709,7 @@ task.spawn(function()
                     EquipMelee()
                     BringMob(CurrentTarget)
                     if CheckTeleport(CurrentTarget.HumanoidRootPart.CFrame) then return end
-                    TweenTo(CurrentTarget.HumanoidRootPart.CFrame * CFrame.new(0, 25, 0))
+                    TweenTo(CurrentTarget.HumanoidRootPart.CFrame * CFrame.new(0, 15, 0))
                     RS.Modules.Net["RE/RegisterAttack"]:FireServer(0)
                     RS.Modules.Net["RE/RegisterHit"]:FireServer(CurrentTarget.PrimaryPart, {{CurrentTarget, CurrentTarget.PrimaryPart}})
                 else

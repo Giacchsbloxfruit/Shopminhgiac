@@ -11,6 +11,9 @@ task.spawn(function()
             _G.StopFarmForMelee = true 
             _G.Grabfruit = false       
             getgenv().AntiAFK = false  
+            if typeof(ResetBringMob) == "function" then
+                pcall(ResetBringMob)
+            end
             pcall(function()
                 loadstring(game:HttpGet("https://raw.githubusercontent.com/Giacchsbloxfruit/Giacyeuem/refs/heads/main/Sea%202"))()
             end)
@@ -71,6 +74,8 @@ getgenv().TweenSpeed = 180
 getgenv().MaxStat = 2800        
 getgenv().ReqMasToBuy = 400 
 getgenv().AntiAFK = true
+getgenv().BringMobEnabled = true
+getgenv().BringMobCount = 6
 _G.Grabfruit = true 
 _G.AutoBuyFruit = true 
 _G.StopFarmForMelee = false 
@@ -276,6 +281,180 @@ task.spawn(function()
 end)
 
 -- ========================================================
+-- [[ 🧲 BRING MOB AN TOÀN (BÁN KÍNH CẦU 400 STUD) ]]
+-- ========================================================
+do
+    local BRING_RADIUS = 400
+    local BRING_MAX_PLAYER_DIST = 450
+
+    local BringAnchorPos = nil
+    local ActiveBringMobs = {}
+
+    function IsRealAliveMob(mob)
+        if not mob or not mob.Parent then
+            return false
+        end
+        local enemiesFolder = workspace:FindFirstChild("Enemies")
+        if enemiesFolder and not mob:IsDescendantOf(enemiesFolder) then
+            return false
+        end
+        if mob:FindFirstChild("Ignored") then
+            return false
+        end
+        local hum = mob:FindFirstChildOfClass("Humanoid")
+        local root = mob:FindFirstChild("HumanoidRootPart")
+        if not hum or not root or not root:IsA("BasePart") or not root.Parent then
+            return false
+        end
+        local hp = hum.Health
+        if typeof(hp) ~= "number" or hp ~= hp or hp <= 0 or hum:GetState() == Enum.HumanoidStateType.Dead then
+            return false
+        end
+        if root.Position.Magnitude > 1e5 then
+            return false
+        end
+        return true
+    end
+
+    local function ClearMobMovers(mob)
+        if not mob then return end
+        local root = mob:FindFirstChild("HumanoidRootPart")
+        if root then
+            for _, name in ipairs({ "BringBP", "BringBG" }) do
+                local obj = root:FindFirstChild(name)
+                if obj then
+                    pcall(function() obj:Destroy() end)
+                end
+            end
+        end
+        ActiveBringMobs[mob] = nil
+    end
+
+    local function CleanupBringMobs(anchorPos)
+        for mob, _ in pairs(ActiveBringMobs) do
+            local root = mob and mob:FindFirstChild("HumanoidRootPart")
+            local outOfSphere = (not anchorPos) or (root and (root.Position - anchorPos).Magnitude > BRING_RADIUS + 80)
+            if not IsRealAliveMob(mob) or outOfSphere then
+                ClearMobMovers(mob)
+            end
+        end
+    end
+
+    local function ApplyBringMover(root, centerPos, index)
+        local angle = index * 1.15
+        local ringRadius = math.min(6, 2 + (index * 0.6))
+        local goalPos = centerPos + Vector3.new(
+            math.cos(angle) * ringRadius,
+            0,
+            math.sin(angle) * ringRadius
+        )
+
+        pcall(function()
+            if typeof(sethiddenproperty) == "function" then
+                sethiddenproperty(LP, "SimulationRadius", math.huge)
+            end
+        end)
+
+        root.CanCollide = false
+        root.AssemblyLinearVelocity = Vector3.zero
+        root.AssemblyAngularVelocity = Vector3.zero
+
+        local bp = root:FindFirstChild("BringBP")
+        if not bp then
+            bp = Instance.new("BodyPosition")
+            bp.Name = "BringBP"
+            bp.MaxForce = Vector3.new(1e7, 1e7, 1e7)
+            bp.P = 450000
+            bp.D = 4500
+            bp.Parent = root
+        end
+        bp.Position = goalPos
+
+        local bg = root:FindFirstChild("BringBG")
+        if not bg then
+            bg = Instance.new("BodyGyro")
+            bg.Name = "BringBG"
+            bg.MaxTorque = Vector3.new(1e6, 1e6, 1e6)
+            bg.P = 10000
+            bg.D = 1000
+            bg.Parent = root
+        end
+        bg.CFrame = CFrame.lookAt(goalPos, centerPos)
+    end
+
+    function BringMob(targetMob)
+        if not getgenv().BringMobEnabled or _G.GoingToSea2 or _G.StopFarmForMelee then
+            CleanupBringMobs(nil)
+            return
+        end
+
+        local char = LP.Character
+        local myRoot = char and char:FindFirstChild("HumanoidRootPart")
+        if not myRoot or not IsRealAliveMob(targetMob) then
+            CleanupBringMobs(BringAnchorPos)
+            return
+        end
+
+        local targetRoot = targetMob.HumanoidRootPart
+        if (targetRoot.Position - myRoot.Position).Magnitude > BRING_MAX_PLAYER_DIST then
+            return
+        end
+
+        if not BringAnchorPos or (BringAnchorPos - targetRoot.Position).Magnitude > BRING_RADIUS then
+            BringAnchorPos = targetRoot.Position
+        end
+
+        CleanupBringMobs(BringAnchorPos)
+
+        local enemiesFolder = workspace:FindFirstChild("Enemies")
+        if not enemiesFolder then return end
+
+        local maxCount = math.clamp(tonumber(getgenv().BringMobCount) or 6, 1, 12)
+        local candidates = {}
+
+        for _, mob in ipairs(enemiesFolder:GetChildren()) do
+            if mob.Name == targetMob.Name and IsRealAliveMob(mob) then
+                local mRoot = mob.HumanoidRootPart
+                local distAnchor = (mRoot.Position - BringAnchorPos).Magnitude
+                local distPlayer = (mRoot.Position - myRoot.Position).Magnitude
+
+                if distAnchor <= BRING_RADIUS and distPlayer <= BRING_MAX_PLAYER_DIST then
+                    table.insert(candidates, {
+                        mob = mob,
+                        root = mRoot,
+                        dist = distAnchor
+                    })
+                end
+            end
+        end
+
+        table.sort(candidates, function(a, b)
+            return a.dist < b.dist
+        end)
+
+        local limit = math.min(#candidates, maxCount)
+        for i = 1, limit do
+            local item = candidates[i]
+            ApplyBringMover(item.root, BringAnchorPos, i)
+            ActiveBringMobs[item.mob] = true
+        end
+    end
+
+    function ResetBringMob()
+        BringAnchorPos = nil
+        for mob, _ in pairs(ActiveBringMobs) do
+            ClearMobMovers(mob)
+        end
+        local enemiesFolder = workspace:FindFirstChild("Enemies")
+        if enemiesFolder then
+            for _, mob in ipairs(enemiesFolder:GetChildren()) do
+                ClearMobMovers(mob)
+            end
+        end
+    end
+end
+
+-- ========================================================
 -- [[ 2. CẤT KHO TRÁI CÂY ]]
 -- ========================================================
 local FruitList = {{"Rocket Fruit", "Rocket-Rocket"}, {"Spin Fruit", "Spin-Spin"}, {"Blade Fruit", "Blade-Blade"}, {"Spring Fruit", "Spring-Spring"}, {"Bomb Fruit", "Bomb-Bomb"}, {"Smoke Fruit", "Smoke-Smoke"}, {"Spike Fruit", "Spike-Spike"}, {"Flame Fruit", "Flame-Flame"}, {"Eagle Fruit", "Eagle-Eagle"}, {"Ice Fruit", "Ice-Ice"}, {"Sand Fruit", "Sand-Sand"}, {"Dark Fruit", "Dark-Dark"}, {"Diamond Fruit", "Diamond-Diamond"}, {"Light Fruit", "Light-Light"}, {"Rubber Fruit", "Rubber-Rubber"}, {"Creation Fruit", "Creation-Creation"}, {"Ghost Fruit", "Ghost-Ghost"}, {"Magma Fruit", "Magma-Magma"}, {"Quake Fruit", "Quake-Quake"}, {"Buddha Fruit", "Buddha-Buddha"}, {"Love Fruit", "Love-Love"}, {"Spider Fruit", "Spider-Spider"}, {"Sound Fruit", "Sound-Sound"}, {"Phoenix Fruit", "Phoenix-Phoenix"}, {"Portal Fruit", "Portal-Portal"}, {"Lightning Fruit", "Lightning-Lightning"}, {"Pain Fruit", "Pain-Pain"}, {"Blizzard Fruit", "Blizzard-Blizzard"}, {"Gravity Fruit", "Gravity-Gravity"}, {"Mammoth Fruit", "Mammoth-Mammoth"}, {"T-Rex Fruit", "T-Rex-T-Rex"}, {"Dough Fruit", "Dough-Dough"}, {"Shadow Fruit", "Shadow-Shadow"}, {"Venom Fruit", "Venom-Venom"}, {"Gas Fruit", "Gas-Gas"}, {"Control Fruit", "Control-Control"}, {"Spirit Fruit", "Spirit-Spirit"}, {"Leopard Fruit", "Leopard-Leopard"}, {"Yeti Fruit", "Yeti-Yeti"}, {"Kitsune Fruit", "Kitsune-Kitsune"}, {"Dragon Fruit", "Dragon-Dragon"}}
@@ -339,6 +518,7 @@ task.spawn(function()
 
             if targetPos then
                 _G.StopFarmForMelee = true 
+                ResetBringMob()
                 CheckTeleport(targetPos)
                 if TweenTo(targetPos) then 
                     task.wait(0.5)
@@ -467,7 +647,11 @@ local PatrolPoints = { CFrame.new(150, 0, 150), CFrame.new(-150, 0, 150), CFrame
 
 task.spawn(function()
     while task.wait() do
-        if _G.GoingToSea2 or _G.StopFarmForMelee then task.wait(1); continue end
+        if _G.GoingToSea2 or _G.StopFarmForMelee then
+            ResetBringMob()
+            task.wait(1)
+            continue
+        end
         
         pcall(function()
             if _G.AutoBuyFruit and (tick() - (LastBuyTime or 0) >= 300) then 
@@ -481,6 +665,7 @@ task.spawn(function()
                     if v:IsA("Tool") and string.find(v.Name, "Fruit") and v:FindFirstChild("Handle") then targetFruit = v; break end 
                 end
                 if targetFruit then 
+                    ResetBringMob()
                     if CheckTeleport(targetFruit.Handle.CFrame) then return end
                     TweenTo(targetFruit.Handle.CFrame)
                     return 
@@ -492,6 +677,7 @@ task.spawn(function()
             
             if not IsQuestActive() then
                 CurrentTarget = nil
+                ResetBringMob()
                 if CheckTeleport(CFrameQuest) then return end
                 if TweenTo(CFrameQuest) then
                     GetCommF():InvokeServer("StartQuest", NameQuest, LevelQuest)
@@ -504,16 +690,15 @@ task.spawn(function()
                     }
                 end
             else
-                if CurrentTarget then 
-                    local hum = CurrentTarget:FindFirstChild("Humanoid")
-                    if not CurrentTarget.Parent or not hum or hum.Health <= 0 then CurrentTarget = nil end 
+                if CurrentTarget and not IsRealAliveMob(CurrentTarget) then
+                    CurrentTarget = nil
                 end
 
                 if not CurrentTarget then
                     local myPos = LP.Character.HumanoidRootPart.Position
                     local shortestDist = 500 
                     for _, e in pairs(workspace.Enemies:GetChildren()) do
-                        if e.Name == NameMon and e:FindFirstChild("Humanoid") and e.Humanoid.Health > 0 then
+                        if e.Name == NameMon and IsRealAliveMob(e) then
                             local dist = (e.HumanoidRootPart.Position - myPos).Magnitude
                             if dist < shortestDist then shortestDist = dist; CurrentTarget = e end
                         end
@@ -522,11 +707,13 @@ task.spawn(function()
                 
                 if CurrentTarget then
                     EquipMelee()
+                    BringMob(CurrentTarget)
                     if CheckTeleport(CurrentTarget.HumanoidRootPart.CFrame) then return end
                     TweenTo(CurrentTarget.HumanoidRootPart.CFrame * CFrame.new(0, 25, 0))
                     RS.Modules.Net["RE/RegisterAttack"]:FireServer(0)
                     RS.Modules.Net["RE/RegisterHit"]:FireServer(CurrentTarget.PrimaryPart, {{CurrentTarget, CurrentTarget.PrimaryPart}})
                 else
+                    ResetBringMob()
                     if CFrameMon then
                         local targetPatrol = CFrameMon * PatrolPoints[PatrolIndex]
                         if CheckTeleport(targetPatrol) then return end

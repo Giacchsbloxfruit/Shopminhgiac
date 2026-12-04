@@ -110,6 +110,79 @@ local function RandomFruit()
 end
 
 -- ========================================================
+-- [[ 🚫 CHỈ BỎ QUA CÁC CON MOB CÓ HỘP THOẠI TÙ NHÂN ]]
+-- ========================================================
+local ExcludedMobIds = {
+    [621982098] = true,
+    [560054564] = true,
+    [599950195] = true,
+}
+local ExcludedMobCoords = {
+    Vector3.new(5076.794, 10.273, 451.043),
+    Vector3.new(5351.044, 7.448, 1100.448),
+    Vector3.new(5525.464, 9.009, 933.472),
+}
+local ExcludedSingleRadius = 8
+local ExcludedSingleInstance = nil
+
+local function GetMobWorldPos(mob)
+    if not mob then return nil end
+    local root = mob:FindFirstChild("HumanoidRootPart")
+    if root and root:IsA("BasePart") then
+        return root.Position
+    end
+    if mob:IsA("Model") then
+        local ok, cf = pcall(function() return mob:GetPivot() end)
+        if ok and typeof(cf) == "CFrame" then
+            return cf.Position
+        end
+    end
+    return nil
+end
+
+function IsExcludedDialogueMob(mob)
+    if not mob or not mob.Parent then
+        return false
+    end
+
+    if ExcludedSingleInstance and mob == ExcludedSingleInstance then
+        return true
+    end
+
+    local okAttr, attrId = pcall(function()
+        return mob:GetAttribute("ID")
+    end)
+    if okAttr and attrId ~= nil and ExcludedMobIds[tonumber(attrId) or attrId] then
+        return true
+    end
+
+    local pos = GetMobWorldPos(mob)
+    if pos then
+        for _, exCoord in ipairs(ExcludedMobCoords) do
+            if (pos - exCoord).Magnitude <= ExcludedSingleRadius then
+                return true
+            end
+        end
+    end
+
+    return false
+end
+
+local function HasPrisonerDialogueVisible()
+    local pg = LP:FindFirstChild("PlayerGui")
+    if not pg then return false end
+    for _, gui in ipairs(pg:GetDescendants()) do
+        if gui:IsA("TextLabel") and gui.Visible then
+            local txt = tostring(gui.Text or "")
+            if txt:find("Tù nhân trốn thoát") or txt:find("sửa chữa những tấm ván") then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+-- ========================================================
 -- [[ 🛡️ ANTI AFK, AUTO TEAM & AUTO HAKI ]]
 -- ========================================================
 local VirtualUser = game:GetService("VirtualUser")
@@ -292,6 +365,9 @@ do
 
     function IsRealAliveMob(mob)
         if not mob or not mob.Parent then
+            return false
+        end
+        if IsExcludedDialogueMob(mob) then
             return false
         end
         local enemiesFolder = workspace:FindFirstChild("Enemies")
@@ -642,12 +718,14 @@ end
 -- [[ VÒNG LẶP CHÍNH ]]
 -- ========================================================
 local CurrentTarget = nil 
+local ActiveFruitTarget = nil
 local PatrolIndex = 1
 local PatrolPoints = { CFrame.new(150, 0, 150), CFrame.new(-150, 0, 150), CFrame.new(-150, 0, -150), CFrame.new(150, 0, -150) }
 
 task.spawn(function()
     while task.wait() do
         if _G.GoingToSea2 or _G.StopFarmForMelee then
+            ActiveFruitTarget = nil
             ResetBringMob()
             task.wait(1)
             continue
@@ -660,16 +738,28 @@ task.spawn(function()
             end
 
             if _G.Grabfruit then
-                local targetFruit = nil
-                for _, v in pairs(workspace:GetChildren()) do 
-                    if v:IsA("Tool") and string.find(v.Name, "Fruit") and v:FindFirstChild("Handle") then targetFruit = v; break end 
+                if ActiveFruitTarget and (not ActiveFruitTarget.Parent or not ActiveFruitTarget:FindFirstChild("Handle")) then
+                    ActiveFruitTarget = nil
+                    CancelActiveTween()
                 end
-                if targetFruit then 
+
+                if not ActiveFruitTarget then
+                    for _, v in pairs(workspace:GetChildren()) do 
+                        if v:IsA("Tool") and string.find(v.Name, "Fruit") and v:FindFirstChild("Handle") then
+                            ActiveFruitTarget = v
+                            break
+                        end 
+                    end
+                end
+
+                if ActiveFruitTarget and ActiveFruitTarget:FindFirstChild("Handle") then 
                     ResetBringMob()
-                    if CheckTeleport(targetFruit.Handle.CFrame) then return end
-                    TweenTo(targetFruit.Handle.CFrame)
+                    if CheckTeleport(ActiveFruitTarget.Handle.CFrame) then return end
+                    TweenTo(ActiveFruitTarget.Handle.CFrame * CFrame.new(0, 2, 0))
                     return 
                 end
+            else
+                ActiveFruitTarget = nil
             end
             
             CheckQuest()
@@ -690,7 +780,7 @@ task.spawn(function()
                     }
                 end
             else
-                if CurrentTarget and not IsRealAliveMob(CurrentTarget) then
+                if CurrentTarget and (not IsRealAliveMob(CurrentTarget) or IsExcludedDialogueMob(CurrentTarget)) then
                     CurrentTarget = nil
                 end
 
@@ -706,10 +796,21 @@ task.spawn(function()
                 end
                 
                 if CurrentTarget then
+                    if IsExcludedDialogueMob(CurrentTarget) then
+                        ResetBringMob()
+                        CurrentTarget = nil
+                        return
+                    end
                     EquipMelee()
                     BringMob(CurrentTarget)
                     if CheckTeleport(CurrentTarget.HumanoidRootPart.CFrame) then return end
                     TweenTo(CurrentTarget.HumanoidRootPart.CFrame * CFrame.new(0, 15, 0))
+                    if HasPrisonerDialogueVisible() then
+                        ExcludedSingleInstance = CurrentTarget
+                        ResetBringMob()
+                        CurrentTarget = nil
+                        return
+                    end
                     RS.Modules.Net["RE/RegisterAttack"]:FireServer(0)
                     RS.Modules.Net["RE/RegisterHit"]:FireServer(CurrentTarget.PrimaryPart, {{CurrentTarget, CurrentTarget.PrimaryPart}})
                 else

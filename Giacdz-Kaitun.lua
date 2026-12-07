@@ -832,7 +832,7 @@ end
             local UIGradient = islandStroke:FindFirstChildOfClass("UIGradient")
             local Frame = fn24("Frame", {Parent = TextButton, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 16, 0.5, 0), Size = UDim2.new(0, 9, 0, 9), BackgroundColor3 = tbl7.EmeraldMint, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 79, (fn24("UICorner", {CornerRadius = UDim.new(1, 0)}))})
             local Frame2 = fn24("Frame", {Parent = TextButton, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 16, 0.5, 0), Size = UDim2.new(0, 8, 0, 8), BackgroundColor3 = tbl7.EmeraldMint, BorderSizePixel = 0, ZIndex = 81, (fn24("UICorner", {CornerRadius = UDim.new(1, 0)}))})
-            local tbl12 = {Parent = TextButton, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 27, 0.5, 0), Size = UDim2.new(0, 80, 0, 22), BackgroundTransparency = 1, Font = tbl7.FontTitle, Text = "DUCK HUB", TextColor3 = tbl7.ChampagneGold}
+            local tbl12 = {Parent = TextButton, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 27, 0.5, 0), Size = UDim2.new(0, 80, 0, 22), BackgroundTransparency = 1, Font = tbl7.FontTitle, Text = "Giacdz Hub", TextColor3 = tbl7.ChampagneGold}
             local textSize = (flag5 and 11) or 12
             tbl12.TextSize = textSize
             tbl12.TextXAlignment = Enum.TextXAlignment.Left
